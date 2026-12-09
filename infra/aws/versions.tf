@@ -7,6 +7,11 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 6.0"
     }
+    # Zips the Lambda source in app/lambda for upload.
+    archive = {
+      source  = "hashicorp/archive"
+      version = "~> 2.0"
+    }
   }
 
   # Remote state in the S3 bucket created by infra/bootstrap/bootstrap.ps1.
