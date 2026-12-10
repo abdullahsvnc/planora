@@ -18,3 +18,9 @@ variable "lambda_log_retention_days" {
   type        = number
   default     = 7
 }
+
+variable "github_repo" {
+  description = "GitHub repository (owner/name) whose workflows may sign in to AWS."
+  type        = string
+  default     = "abdullahsvnc/planora"
+}

@@ -22,3 +22,8 @@ output "api_secret_access_key" {
   value     = aws_iam_access_key.api.secret
   sensitive = true
 }
+
+output "github_role_arn" {
+  description = "Role for GitHub Actions (GitHub variable AWS_ROLE_ARN)."
+  value       = aws_iam_role.github.arn
+}

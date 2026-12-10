@@ -24,3 +24,17 @@ variable "function_max_instances" {
   type        = number
   default     = 40
 }
+
+variable "github_repo" {
+  description = "GitHub repository (owner/name) whose workflows may sign in to Azure."
+  type        = string
+  default     = "abdullahsvnc/planora"
+}
+
+variable "admin_object_id" {
+  # Locally this stays empty and the signed-in user is used. The CI plan runs as the
+  # pipeline identity, so it passes the admin's ID; otherwise plan would show false changes.
+  description = "Entra object ID of the admin who runs terraform apply. Empty: the signed-in identity."
+  type        = string
+  default     = null
+}
