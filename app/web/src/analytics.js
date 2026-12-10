@@ -1,5 +1,8 @@
 // Google Analytics 4. Off when VITE_GA_MEASUREMENT_ID is empty.
 const id = import.meta.env.VITE_GA_MEASUREMENT_ID;
+// debug_mode makes events show in GA4 DebugView right away. Only in development.
+// gtag ignores it in "config" for later events, so it also goes on each event.
+const debug = import.meta.env.DEV ? { debug_mode: true } : {};
 
 export function initAnalytics() {
   if (!id) return;
@@ -8,8 +11,7 @@ export function initAnalytics() {
     window.dataLayer.push(arguments);
   };
   window.gtag("js", new Date());
-  // debug_mode in development makes events show in GA4 DebugView right away.
-  window.gtag("config", id, import.meta.env.DEV ? { debug_mode: true } : {});
+  window.gtag("config", id, debug);
   const script = document.createElement("script");
   script.async = true;
   script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(id)}`;
@@ -17,5 +19,5 @@ export function initAnalytics() {
 }
 
 export function track(name, params) {
-  if (window.gtag) window.gtag("event", name, params);
+  if (window.gtag) window.gtag("event", name, { ...params, ...debug });
 }
