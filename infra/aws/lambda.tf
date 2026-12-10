@@ -2,6 +2,9 @@ data "archive_file" "file_processor" {
   type        = "zip"
   source_file = "${path.module}/../../app/lambda/handler.py"
   output_path = "${path.module}/build/file_processor.zip"
+  # A fixed file mode makes the zip identical on Windows and Linux, so a CI plan on Linux
+  # shows no false Lambda update after a local apply on Windows.
+  output_file_mode = "0644"
 }
 
 resource "aws_iam_role" "file_processor" {

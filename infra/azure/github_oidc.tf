@@ -89,3 +89,10 @@ resource "azurerm_role_assignment" "github_tfstate" {
   role_definition_name = "Storage Blob Data Reader"
   principal_id         = azuread_service_principal.github.object_id
 }
+
+# Plan also reads the role assignment above, which needs read access on that scope.
+resource "azurerm_role_assignment" "github_tfstate_reader" {
+  scope                = local.tfstate_container_id
+  role_definition_name = "Reader"
+  principal_id         = azuread_service_principal.github.object_id
+}
