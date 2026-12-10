@@ -18,3 +18,13 @@ variable "lambda_log_retention_days" {
   type        = number
   default     = 7
 }
+
+variable "github_subject_prefix" {
+  # GitHub puts this prefix in the "sub" claim of its OIDC tokens. This repository uses the
+  # immutable form: owner and repository IDs next to the names. A deleted and re-created repository
+  # with the same name gets a new ID, so it cannot use this identity.
+  # Check with: gh api repos/OWNER/REPO/actions/oidc/customization/sub
+  description = "Start of the OIDC subject claim for this repository (sub_claim_prefix)."
+  type        = string
+  default     = "repo:abdullahsvnc@198938860/planora@1490399482"
+}

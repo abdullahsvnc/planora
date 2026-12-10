@@ -39,3 +39,17 @@ output "entra_tenant_id" {
 output "entra_api_scope" {
   value = "api://${azuread_application.planora.client_id}/access_as_user"
 }
+
+output "github_client_id" {
+  description = "Client ID of the GitHub Actions identity (GitHub variable AZURE_CLIENT_ID)."
+  value       = azuread_application.github.client_id
+}
+
+output "admin_object_id" {
+  description = "Object ID of the admin (GitHub variable ADMIN_OBJECT_ID, used by the CI plan)."
+  value       = local.admin_object_id
+}
+
+output "subscription_id" {
+  value = data.azurerm_client_config.current.subscription_id
+}

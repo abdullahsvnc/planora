@@ -1,12 +1,11 @@
 # Entra ID app registration for sign-in. The front end is a single-page app (SPA):
 # it signs in with PKCE and has no client secret. The API accepts tokens issued for this app.
-data "azuread_client_config" "current" {}
 
 resource "random_uuid" "scope_access_as_user" {}
 
 resource "azuread_application" "planora" {
   display_name = "Planora"
-  owners       = [data.azuread_client_config.current.object_id]
+  owners       = [local.admin_object_id]
 
   # Work, school and personal Microsoft accounts can sign in.
   sign_in_audience = "AzureADandPersonalMicrosoftAccount"
@@ -47,5 +46,5 @@ resource "azuread_application_identifier_uri" "planora" {
 
 resource "azuread_service_principal" "planora" {
   client_id = azuread_application.planora.client_id
-  owners    = [data.azuread_client_config.current.object_id]
+  owners    = [local.admin_object_id]
 }

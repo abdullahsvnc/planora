@@ -1,0 +1,106 @@
+# Checks every pull request: builds the API and the site, and shows what Terraform would change.
+# Nothing is deployed and no infrastructure is changed here.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  id-token: write # Lets the job request a GitHub OIDC token to sign in to Azure and AWS.
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    name: API check
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app/api
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/api/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run check
+
+  web:
+    name: Site build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app/web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+          VITE_ENTRA_CLIENT_ID: ${{ vars.VITE_ENTRA_CLIENT_ID }}
+          VITE_GA_MEASUREMENT_ID: ${{ vars.VITE_GA_MEASUREMENT_ID }}
+
+  terraform:
+    name: Terraform plan
+    runs-on: ubuntu-latest
+    env:
+      # Azure providers and the state backend sign in with the GitHub OIDC token.
+      ARM_USE_OIDC: "true"
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      # The plan runs as the pipeline identity; this keeps the admin as owner, so no false changes.
+      TF_VAR_admin_object_id: ${{ vars.ADMIN_OBJECT_ID }}
+      TF_IN_AUTOMATION: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: eu-north-1
+          role-session-name: planora-ci-${{ github.run_id }}
+
+      - name: Format check
+        run: terraform fmt -check -recursive infra
+
+      # -lock=false: the pipeline may only read the state, and plan changes nothing.
+      - name: Plan AWS
+        run: |
+          terraform -chdir=infra/aws init -input=false
+          terraform -chdir=infra/aws validate
+          # Exit code 2 means "changes found"; only 1 is an error.
+          code=0; terraform -chdir=infra/aws plan -input=false -lock=false -no-color -detailed-exitcode > aws-plan.txt || code=$?
+          cat aws-plan.txt
+          if [ "$code" = 1 ]; then exit 1; fi
+          { echo '### AWS plan'; echo '```'; grep -E '^\s+# |^Plan:|^No changes' aws-plan.txt || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Plan Azure
+        run: |
+          terraform -chdir=infra/azure init -input=false
+          terraform -chdir=infra/azure validate
+          # Exit code 2 means "changes found"; only 1 is an error.
+          code=0; terraform -chdir=infra/azure plan -input=false -lock=false -no-color -detailed-exitcode > azure-plan.txt || code=$?
+          cat azure-plan.txt
+          if [ "$code" = 1 ]; then exit 1; fi
+          { echo '### Azure plan'; echo '```'; grep -E '^\s+# |^Plan:|^No changes' azure-plan.txt || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

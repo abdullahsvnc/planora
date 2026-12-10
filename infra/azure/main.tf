@@ -21,3 +21,8 @@ resource "azurerm_resource_group" "main" {
   location = var.location
   tags     = local.tags
 }
+
+locals {
+  # Owner of the app registrations and writer of Key Vault secrets.
+  admin_object_id = coalesce(var.admin_object_id, data.azurerm_client_config.current.object_id)
+}
