@@ -141,12 +141,57 @@ Needs: Terraform, Azure CLI, AWS CLI, Node.js 24, PowerShell. Run from the repos
    ```
    Open http://localhost:5173 and sign in with a Microsoft account.
 
-Deployment of the site to Static Web Apps by GitHub Actions: _coming soon._
+5. Set the GitHub repository variables for CI/CD (see below).
+
+## CI/CD (GitHub Actions)
+
+| Workflow | Runs on | Steps |
+|---|---|---|
+| [`ci.yml`](.github/workflows/ci.yml) | Pull request to `main` | API check, site build, `terraform fmt -check`, `validate` and `plan` for both stacks. The plan summary is in the run's job summary. |
+| [`deploy.yml`](.github/workflows/deploy.yml) | Push to `main`, or manual | API: zip deploy to the Function App, then a health check. Site: build with the `VITE_*` variables, upload to Static Web Apps. |
+
+**Keyless sign-in (OIDC).** GitHub issues a signed, short-lived token for each run. Azure and AWS trust that token only for this repository's `main` branch and its pull requests, and exchange it for temporary credentials. No password, key or deployment token is stored in GitHub.
+
+```
+GitHub run ──signed OIDC token──▶ Entra ID (federated credential)  ──▶ Azure access, about 1 hour
+           ──signed OIDC token──▶ AWS STS (IAM OIDC provider)       ──▶ AWS access, 1 hour
+```
+
+The trust rules use GitHub's immutable subject (`repo:owner@ID/repo@ID:...`): a repository deleted and re-created with the same name gets a new ID and cannot use them.
+
+**Least privilege.** The pipeline deploys code and runs `terraform plan`; it cannot change infrastructure. `terraform apply` is run by the admin, from a workstation.
+
+| Cloud | Identity | Rights |
+|---|---|---|
+| Azure | `planora-github` ([`github_oidc.tf`](infra/azure/github_oidc.tf)) | Reader on the resource group; Website Contributor on the Function App (deploy); Contributor on the Static Web App (reads its deployment token at run time); Key Vault Secrets User; read-only on the state container; Microsoft Graph `Application.Read.All` |
+| AWS | `planora-github` role ([`github_oidc.tf`](infra/aws/github_oidc.tf)) | Read the state file and the settings of Planora's resources. No access to user files or table items. |
+
+Notes:
+- `plan` runs with `-lock=false`, because the pipeline may only read the state.
+- The Lambda code is deployed by `terraform apply`, not by the pipeline.
+- The site sends security headers from [`staticwebapp.config.json`](app/web/public/staticwebapp.config.json): Content-Security-Policy, HSTS, `nosniff`, frame denial, referrer and permissions policies. The CSP names the API and S3 hosts; update it if those names change. `font-src` allows `data:` because FullCalendar embeds its icon font.
+
+**Repository variables** (Settings → Secrets and variables → Actions → Variables; none are secrets). Values come from the Terraform outputs:
+
+| Variable | Terraform output |
+|---|---|
+| `AZURE_CLIENT_ID` | `github_client_id` (azure) |
+| `AZURE_TENANT_ID` | `entra_tenant_id` (azure) |
+| `AZURE_SUBSCRIPTION_ID` | `subscription_id` (azure) |
+| `ADMIN_OBJECT_ID` | `admin_object_id` (azure): keeps the admin as owner in the pipeline's plan |
+| `AWS_ROLE_ARN` | `github_role_arn` (aws) |
+| `RESOURCE_GROUP`, `FUNCTION_APP_NAME`, `SWA_NAME` | `resource_group_name`, `function_app_name`, `swa_name` (azure) |
+| `VITE_API_URL` | `function_url` (azure) + `/api` |
+| `VITE_ENTRA_CLIENT_ID` | `entra_client_id` (azure) |
+| `VITE_GA_MEASUREMENT_ID` | GA4 measurement ID |
+
+Branch protection ("CI must pass before merge") is not available for private repositories on the free plan; it will be added when the repository is public.
 
 ## Manual steps (not in Terraform) and why
 
 1. **Budget alerts** on both accounts (5 USD/month). Created before any Terraform run, so cost protection exists from the start.
 2. **Terraform state stores** (Azure Storage container, AWS S3 bucket), created by [`infra/bootstrap/bootstrap.ps1`](infra/bootstrap/bootstrap.ps1). Terraform cannot create the backend it stores its own state in.
+3. **GitHub repository variables**, set with `gh variable set`. They configure the workflows and are not cloud resources.
 
 ## Cost
 
