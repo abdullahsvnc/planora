@@ -6,17 +6,54 @@ CSE 415 Fundamentals of Cloud Computing, Term Project.
 
 ## Architecture
 
-_Diagram and component table: coming soon._
+```mermaid
+flowchart LR
+  user([Browser])
+  gh([GitHub Actions])
 
-| Component | Cloud | Service |
-|---|---|---|
-| Front end | Azure | Static Web Apps |
-| Backend API | Azure | Functions (HTTP) |
-| Secrets | Azure | Key Vault |
-| Identity | Azure | Microsoft Entra ID |
-| File storage (private) | AWS | S3 |
-| Event-triggered function | AWS | Lambda (S3 ObjectCreated) |
-| Database | AWS | DynamoDB |
+  subgraph azure[Azure]
+    swa[Static Web Apps<br/>front end]
+    entra[Entra ID<br/>sign-in]
+    func[Functions<br/>HTTP API]
+    kv[Key Vault<br/>AWS key]
+  end
+
+  subgraph aws[AWS]
+    s3[(S3<br/>private files)]
+    lambda[Lambda<br/>file processor]
+    ddb[(DynamoDB<br/>tasks, notes, files)]
+  end
+
+  ga([Google Analytics 4])
+
+  user -- loads site --> swa
+  user -- signs in, gets token --> entra
+  user -- API call + token --> func
+  func -- managed identity --> kv
+  func -- read / write items --> ddb
+  func -- presigned URLs --> user
+  user -- upload / download with presigned URL --> s3
+  s3 -- ObjectCreated --> lambda
+  lambda -- file record --> ddb
+  user -- task_completed --> ga
+  gh -. OIDC deploy code .-> func
+  gh -. OIDC deploy site .-> swa
+  gh -. OIDC terraform plan .-> aws
+```
+
+| Component | Cloud | Service | Why here |
+|---|---|---|---|
+| Front end | Azure | Static Web Apps (Free) | Free hosting on a global edge network; deploys from GitHub Actions. |
+| Identity | Azure | Microsoft Entra ID | Required by the project; one registration covers work, school and personal accounts. |
+| Backend API | Azure | Functions, Flex Consumption | Same cloud as the sign-in, so token checks stay simple; scales to zero. |
+| Secrets | Azure | Key Vault | The API reads the AWS key with its managed identity; no secret in code or settings. |
+| File storage (private) | AWS | S3 | Mature presigned URLs and object events; files never pass through the API. |
+| Event-triggered function | AWS | Lambda (S3 `ObjectCreated`) | Native S3 trigger, no polling or extra glue. |
+| Database | AWS | DynamoDB (on demand) | Key-value access per user fits the data; Lambda writes to it in the same cloud. |
+| Analytics | Google | GA4 | Required by the project; custom event `task_completed`. |
+| CI/CD | GitHub | Actions + OIDC | Keyless access to both clouds; see [CI/CD](#cicd-github-actions). |
+
+The two clouds talk in two places: the Azure API calls S3 and DynamoDB (with an IAM user's key from Key Vault), and the Azure Terraform stack reads the AWS stack's outputs from its remote state.
 
 ### File upload flow
 
@@ -195,7 +232,27 @@ Branch protection ("CI must pass before merge") is not available for private rep
 
 ## Cost
 
-_Estimate and actual cost screenshot: coming soon._
+Estimate for this project's use (one user, a demo, a few hundred requests). Most services stay inside their free grants.
+
+| Service | Pricing model | Expected cost / month |
+|---|---|---|
+| Static Web Apps | Free tier | 0 USD |
+| Functions, Flex Consumption | Pay per use, with a monthly free grant | 0 USD (well inside the free grant) |
+| Storage (Function App package, Terraform state) | Per GB stored and per operation | < 0.10 USD |
+| Key Vault | Per 10,000 operations | < 0.01 USD |
+| Application Insights / Log Analytics | Per GB ingested; first 5 GB per month free | 0 USD |
+| Entra ID | Free for app registrations and sign-ins | 0 USD |
+| S3 | Per GB stored and per request | < 0.01 USD (a few MB) |
+| DynamoDB, on demand | Per request and per GB stored | < 0.01 USD |
+| Lambda | Per request and GB-second; 1 million requests per month free | 0 USD |
+| CloudWatch Logs | Per GB ingested; 7-day retention | < 0.01 USD |
+| GitHub Actions | Free minutes for private repositories; free for public ones | 0 USD |
+| Google Analytics 4 | Free | 0 USD |
+| **Total** | | **under 1 USD**, far below the 30 USD limit |
+
+Cost controls: a 5 USD monthly budget alert on each account, Flex Consumption capped at 40 instances, 7-day Lambda log retention, 30-day Log Analytics retention, and `terraform destroy` after grading.
+
+_Actual cost screenshot: added before submission._
 
 ## Contribution
 
