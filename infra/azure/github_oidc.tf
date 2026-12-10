@@ -6,8 +6,8 @@
 
 locals {
   github_subjects = {
-    main         = "repo:${var.github_repo}:ref:refs/heads/main"
-    pull-request = "repo:${var.github_repo}:pull_request"
+    main         = "${var.github_subject_prefix}:ref:refs/heads/main"
+    pull-request = "${var.github_subject_prefix}:pull_request"
   }
 
   # Resource ID of the container that holds this stack's state (see the backend in versions.tf).

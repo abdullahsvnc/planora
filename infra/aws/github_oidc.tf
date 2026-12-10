@@ -29,8 +29,8 @@ resource "aws_iam_role" "github" {
         StringEquals = {
           "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
           "token.actions.githubusercontent.com:sub" = [
-            "repo:${var.github_repo}:ref:refs/heads/main",
-            "repo:${var.github_repo}:pull_request",
+            "${var.github_subject_prefix}:ref:refs/heads/main",
+            "${var.github_subject_prefix}:pull_request",
           ]
         }
       }
