@@ -1,0 +1,989 @@
+/* Planora: a dotted planner page, navy ink and highlighter marks for priority. */
+
+:root {
+  --paper: #f2f5f7;
+  --paper-raised: #fbfcfd;
+  --ink: #1b2b4b;
+  --ink-soft: #5b6b85;
+  --rule: #c9d3de;
+  --late: #c8342b;
+  --hl-high: #ff7aa8;
+  --hl-medium: #ffe45c;
+  --hl-low: #7be0b5;
+  --focus: #2f6fdf;
+
+  --font: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  /* Type scale: 1.25 ratio from 16px. */
+  --step--1: 0.8rem;
+  --step-0: 1rem;
+  --step-1: 1.25rem;
+  --step-2: 1.563rem;
+  --step-3: 1.953rem;
+  --step-5: 3.052rem;
+  --step-7: clamp(3.4rem, 9vw, 5.96rem);
+
+  --gap: 1.5rem;
+  --radius: 6px;
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-family: var(--font);
+  font-size: 100%;
+  line-height: 1.5;
+  color: var(--ink);
+  background-color: var(--paper);
+  /* Dot grid, like a bullet-journal page. */
+  background-image: radial-gradient(var(--rule) 1px, transparent 1.2px);
+  background-size: 22px 22px;
+  font-variant-numeric: tabular-nums;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.muted {
+  color: var(--ink-soft);
+}
+
+.small {
+  font-size: var(--step--1);
+}
+
+.icon {
+  width: 1.1em;
+  height: 1.1em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+
+/* ---------- Buttons and fields ---------- */
+
+.btn-primary,
+.btn-secondary,
+.btn-quiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  border-radius: var(--radius);
+  cursor: pointer;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.btn-primary {
+  border: 2px solid var(--ink);
+  background: var(--ink);
+  color: var(--paper-raised);
+  padding: 0.6rem 1.1rem;
+}
+
+.btn-primary:hover {
+  background: #2a3e66;
+}
+
+.btn-large {
+  font-size: var(--step-1);
+  padding: 0.8rem 1.6rem;
+}
+
+.btn-secondary {
+  border: 2px solid var(--ink);
+  background: transparent;
+  padding: 0.5rem 0.95rem;
+}
+
+.btn-secondary:hover {
+  background: var(--paper-raised);
+}
+
+.btn-quiet {
+  border: 0;
+  background: none;
+  padding: 0.35rem 0.5rem;
+  color: var(--ink-soft);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.btn-quiet:hover {
+  color: var(--ink);
+}
+
+.btn-quiet.danger.armed {
+  color: var(--late);
+  font-weight: 700;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}
+
+input,
+textarea,
+select {
+  width: 100%;
+  border: 1.5px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--paper-raised);
+  padding: 0.55rem 0.7rem;
+}
+
+input:hover,
+textarea:hover {
+  border-color: var(--ink-soft);
+}
+
+label,
+legend {
+  display: block;
+  font-size: var(--step--1);
+  font-weight: 600;
+  color: var(--ink-soft);
+  margin-bottom: 0.25rem;
+}
+
+/* ---------- Highlighter marks (priority) ---------- */
+
+.mark {
+  display: inline-block;
+  padding: 0.05em 0.5em;
+  font-size: var(--step--1);
+  font-weight: 600;
+  /* Uneven corners and a small tilt make it read as a marker stroke. */
+  border-radius: 0.25em 0.8em 0.35em 0.9em / 0.7em 0.3em 0.8em 0.35em;
+  transform: rotate(-1.2deg);
+}
+
+.mark-high {
+  background: var(--hl-high);
+}
+
+.mark-medium {
+  background: var(--hl-medium);
+}
+
+.mark-low {
+  background: var(--hl-low);
+}
+
+.priority-picker {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.6rem;
+}
+
+.priority-picker legend {
+  width: 100%;
+}
+
+.mark-option {
+  margin: 0;
+  cursor: pointer;
+  position: relative;
+}
+
+.mark-option input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+/* Unselected options show only an outline of the stroke; the selected one is filled in. */
+.mark-option .mark {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--rule);
+  color: var(--ink-soft);
+  font-size: var(--step-0);
+  padding: 0.15em 0.7em;
+}
+
+.mark-option:hover .mark {
+  box-shadow: inset 0 0 0 1.5px var(--ink-soft);
+}
+
+.mark-option input:checked + .mark {
+  box-shadow: none;
+  color: var(--ink);
+}
+
+.mark-option-high input:checked + .mark {
+  background: var(--hl-high);
+}
+
+.mark-option-medium input:checked + .mark {
+  background: var(--hl-medium);
+}
+
+.mark-option-low input:checked + .mark {
+  background: var(--hl-low);
+}
+
+.mark-option input:focus-visible + .mark {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* ---------- Welcome (signed out) ---------- */
+
+.welcome {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: clamp(3rem, 12vh, 8rem) 1.5rem 4rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.welcome-date {
+  font-size: var(--step-1);
+  color: var(--ink-soft);
+}
+
+.welcome-day {
+  font-size: var(--step-7);
+  font-weight: 800;
+  font-stretch: 75%;
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+  margin-top: -0.75rem;
+}
+
+.wordmark {
+  font-weight: 800;
+  font-size: var(--step-3);
+  letter-spacing: -0.01em;
+  background: linear-gradient(transparent 55%, var(--hl-medium) 55%, var(--hl-medium) 92%, transparent 92%);
+  padding: 0 0.1em;
+}
+
+.wordmark.small {
+  font-size: var(--step-1);
+}
+
+.welcome-text {
+  font-size: var(--step-1);
+  max-width: 32ch;
+  margin-bottom: 0.75rem;
+}
+
+/* ---------- App bar ---------- */
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 1rem 2rem;
+  flex-wrap: wrap;
+  padding: 0.75rem clamp(1rem, 4vw, 2.5rem);
+  background: var(--paper-raised);
+  border-bottom: 1.5px solid var(--rule);
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+
+.tabs {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.tab {
+  border: 0;
+  background: none;
+  padding: 0.45rem 0.8rem;
+  border-radius: var(--radius);
+  font-weight: 600;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.tab:hover {
+  color: var(--ink);
+}
+
+.tab[aria-current="page"] {
+  color: var(--ink);
+  background: linear-gradient(transparent 62%, var(--hl-medium) 62%, var(--hl-medium) 90%, transparent 90%);
+}
+
+.account {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.account-name {
+  font-size: var(--step--1);
+  color: var(--ink-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 16rem;
+}
+
+.view {
+  padding: clamp(1.25rem, 4vw, 2.5rem);
+  max-width: 76rem;
+  margin: 0 auto;
+}
+
+.view:focus {
+  outline: none;
+}
+
+/* ---------- Tasks ---------- */
+
+.tasks-layout {
+  display: grid;
+  grid-template-columns: minmax(16rem, 20rem) minmax(0, 1fr);
+  gap: clamp(1.5rem, 5vw, 4rem);
+  align-items: start;
+}
+
+.today {
+  position: sticky;
+  top: 5.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.today-weekday {
+  font-size: var(--step-1);
+  color: var(--ink-soft);
+}
+
+/* The one loud element: today's date, set big and condensed. */
+.today-date {
+  font-size: var(--step-7);
+  font-weight: 800;
+  font-stretch: 75%;
+  line-height: 0.9;
+  letter-spacing: -0.02em;
+}
+
+.today-summary {
+  margin: 0.5rem 0 1.5rem;
+  font-weight: 600;
+}
+
+.today-summary.has-overdue {
+  color: var(--late);
+}
+
+.quick-add {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 1.25rem;
+  background: var(--paper-raised);
+  border: 1.5px solid var(--rule);
+  border-radius: var(--radius);
+}
+
+.quick-add input {
+  margin-bottom: 0.6rem;
+}
+
+.quick-add .priority-picker {
+  margin-bottom: 1rem;
+}
+
+.task-list {
+  min-width: 0;
+}
+
+.group + .group {
+  margin-top: 2.25rem;
+}
+
+.group h2 {
+  font-size: var(--step-2);
+  font-weight: 700;
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  padding-bottom: 0.35rem;
+  border-bottom: 2px solid var(--ink);
+}
+
+.group-overdue h2 {
+  color: var(--late);
+  border-color: var(--late);
+}
+
+.group-done h2 {
+  color: var(--ink-soft);
+  border-color: var(--rule);
+}
+
+.count {
+  font-size: var(--step-0);
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+.group ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* Rows sit on the page like ruled lines, not cards. */
+.task {
+  border-bottom: 1px dashed var(--rule);
+}
+
+.task-line {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.55rem 0;
+}
+
+.check {
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 50%;
+  border: 2px solid var(--ink);
+  background: transparent;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  color: transparent;
+}
+
+.check:hover {
+  color: var(--ink-soft);
+}
+
+.task.done .check {
+  background: var(--ink);
+  color: var(--paper-raised);
+}
+
+.check .icon {
+  width: 1rem;
+  height: 1rem;
+  stroke-width: 3;
+}
+
+.task-title {
+  border: 0;
+  background: none;
+  padding: 0.2rem 0;
+  text-align: left;
+  font-size: var(--step-1);
+  font-weight: 500;
+  cursor: pointer;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.task-title:hover .strike {
+  text-decoration: underline;
+  text-decoration-color: var(--rule);
+  text-underline-offset: 4px;
+}
+
+/* The strike-through is drawn as a growing line when a task is done. */
+.strike {
+  background-image: linear-gradient(var(--ink-soft), var(--ink-soft));
+  background-repeat: no-repeat;
+  background-position: 0 58%;
+  background-size: 0% 2px;
+  transition: background-size 280ms ease-out, color 280ms;
+}
+
+.task.done .strike {
+  background-size: 100% 2px;
+  color: var(--ink-soft);
+}
+
+.task-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: var(--step--1);
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.due.overdue {
+  color: var(--late);
+  font-weight: 700;
+}
+
+.clip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+.task.done .mark {
+  opacity: 0.5;
+}
+
+.task-details {
+  display: grid;
+  gap: 1.25rem;
+  margin: 0.25rem 0 1rem 2.35rem;
+  padding: 1rem 1.25rem;
+  background: var(--paper-raised);
+  border: 1.5px solid var(--rule);
+  border-radius: var(--radius);
+}
+
+.task-edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 1rem;
+}
+
+.field.grow {
+  flex: 1 1 14rem;
+}
+
+.files h3 {
+  font-size: var(--step-0);
+  font-weight: 700;
+  margin-bottom: 0.4rem;
+}
+
+.file-list {
+  list-style: none;
+  margin: 0 0 0.75rem;
+  padding: 0;
+}
+
+.file {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.4rem 0;
+  border-bottom: 1px dashed var(--rule);
+}
+
+.thumb {
+  width: 3.5rem;
+  height: 3.5rem;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+}
+
+.file-name {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.file-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 0.25rem;
+}
+
+.file-pick {
+  cursor: pointer;
+  margin: 0.25rem 0 0.35rem;
+  color: var(--ink);
+  font-size: var(--step-0);
+}
+
+.upload-status {
+  font-weight: 600;
+}
+
+.upload-status:empty {
+  display: none;
+}
+
+.task-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.empty {
+  color: var(--ink-soft);
+  font-size: var(--step-1);
+  padding: 2rem 0;
+}
+
+/* ---------- Calendar (FullCalendar themed through its variables) ---------- */
+
+.calendar-layout {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.calendar-hint {
+  color: var(--ink-soft);
+}
+
+.calendar {
+  --fc-border-color: var(--rule);
+  --fc-page-bg-color: var(--paper-raised);
+  --fc-neutral-bg-color: var(--paper);
+  --fc-today-bg-color: #fff6c2;
+  --fc-event-bg-color: transparent;
+  --fc-event-border-color: transparent;
+  --fc-event-text-color: var(--ink);
+  --fc-button-bg-color: transparent;
+  --fc-button-border-color: var(--ink);
+  --fc-button-text-color: var(--ink);
+  --fc-button-hover-bg-color: var(--paper);
+  --fc-button-hover-border-color: var(--ink);
+  --fc-button-active-bg-color: var(--ink);
+  --fc-button-active-border-color: var(--ink);
+  background: var(--paper-raised);
+  padding: 1rem;
+  border: 1.5px solid var(--rule);
+  border-radius: var(--radius);
+}
+
+.calendar .fc-toolbar-title {
+  font-size: var(--step-3);
+  font-weight: 800;
+  font-stretch: 85%;
+}
+
+.calendar .fc-button {
+  font-weight: 600;
+  border-width: 2px;
+  box-shadow: none !important;
+}
+
+.calendar .fc-button-primary:not(:disabled):active,
+.calendar .fc-button-primary:not(:disabled).fc-button-active {
+  color: var(--paper-raised);
+}
+
+.calendar .fc-col-header-cell-cushion {
+  color: var(--ink-soft);
+  font-weight: 600;
+  font-size: var(--step--1);
+  text-decoration: none;
+}
+
+.calendar .fc-daygrid-day-number {
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.calendar .fc-daygrid-day {
+  cursor: pointer;
+}
+
+.calendar .fc-daygrid-day:hover {
+  background: var(--paper);
+}
+
+.calendar .fc-event {
+  cursor: pointer;
+  padding: 0 0.3rem;
+  font-weight: 500;
+  border-radius: 0.25em 0.8em 0.35em 0.9em / 0.7em 0.3em 0.8em 0.35em;
+}
+
+.calendar .fc-event.ev-high {
+  background: var(--hl-high);
+}
+
+.calendar .fc-event.ev-medium {
+  background: var(--hl-medium);
+}
+
+.calendar .fc-event.ev-low {
+  background: var(--hl-low);
+}
+
+.calendar .fc-event.ev-done {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+
+.calendar .fc-event .fc-event-title {
+  color: var(--ink);
+}
+
+/* ---------- Dialog ---------- */
+
+.add-dialog {
+  border: 1.5px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--paper-raised);
+  color: var(--ink);
+  padding: 1.5rem;
+  width: min(28rem, calc(100vw - 2rem));
+}
+
+.add-dialog::backdrop {
+  background: rgb(27 43 75 / 0.35);
+}
+
+.dialog-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.dialog-form h2 {
+  font-size: var(--step-2);
+  font-weight: 700;
+  margin-bottom: 0.5rem;
+}
+
+.dialog-form input {
+  margin-bottom: 0.6rem;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+/* ---------- Notes ---------- */
+
+.notes-layout {
+  display: grid;
+  grid-template-columns: minmax(14rem, 20rem) minmax(0, 1fr);
+  gap: clamp(1.5rem, 4vw, 3rem);
+  align-items: start;
+}
+
+.notes-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.9rem;
+}
+
+.notes-side h1 {
+  font-size: var(--step-5);
+  font-weight: 800;
+  font-stretch: 75%;
+  line-height: 1;
+}
+
+.note-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+}
+
+.note-item {
+  display: grid;
+  gap: 0.1rem;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px dashed var(--rule);
+  background: none;
+  padding: 0.65rem 0.5rem;
+  cursor: pointer;
+}
+
+.note-item:hover {
+  background: var(--paper-raised);
+}
+
+.note-item[aria-current="true"] {
+  background: linear-gradient(transparent 4%, rgb(255 228 92 / 0.55) 4%, rgb(255 228 92 / 0.55) 96%, transparent 96%);
+}
+
+.note-item-title {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.note-item-snippet {
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note-item time {
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+}
+
+.note-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.5rem;
+  background: var(--paper-raised);
+  border: 1.5px solid var(--rule);
+  border-radius: var(--radius);
+}
+
+.note-heading {
+  font-size: var(--step-1);
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+#note-title {
+  font-size: var(--step-2);
+  font-weight: 700;
+  border-width: 0 0 1.5px;
+  border-radius: 0;
+  background: transparent;
+  padding-left: 0;
+}
+
+#note-body {
+  resize: vertical;
+  line-height: 1.6;
+  max-width: 70ch;
+  /* Ruled lines behind the text. */
+  background-image: linear-gradient(transparent calc(1.6em - 1px), var(--rule) calc(1.6em - 1px), var(--rule) 1.6em);
+  background-size: 100% 1.6em;
+  background-attachment: local;
+  background-color: var(--paper-raised);
+  border: 0;
+  padding: 0;
+}
+
+.note-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* ---------- Toast ---------- */
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 1.5rem;
+  transform: translate(-50%, 1rem);
+  max-width: min(32rem, calc(100vw - 2rem));
+  padding: 0.7rem 1.1rem;
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: var(--paper-raised);
+  font-weight: 600;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms, transform 180ms;
+  z-index: 20;
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.toast[data-kind="error"] {
+  background: var(--late);
+}
+
+/* ---------- Small screens ---------- */
+
+@media (max-width: 760px) {
+  .tasks-layout,
+  .notes-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .today {
+    position: static;
+  }
+
+  .tabs {
+    order: 3;
+    width: 100%;
+  }
+
+  .task-line {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .task-meta {
+    grid-column: 2;
+    flex-wrap: wrap;
+  }
+
+  .task-details {
+    margin-left: 0;
+  }
+
+  .calendar {
+    padding: 0.5rem;
+  }
+
+  .calendar .fc-toolbar {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

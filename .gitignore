@@ -40,3 +40,6 @@ Thumbs.db
 
 # Local progress notes (contain personal account details)
 PROGRESS.md
+
+# Local Claude Code / editor launch settings
+.claude/

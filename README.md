@@ -64,6 +64,49 @@ Function App ──managed identity, read only──▶ Key Vault ──▶ AWS_
 - On a fresh deployment, restart the Function App once after apply (`az functionapp restart`). Its first Key Vault lookup happens before its read role exists, and Azure caches that failure.
 - The provider writes a storage connection string with an empty key on every Function App update. [`functions.tf`](infra/azure/functions.tf) overrides it with an empty value so the host uses its managed identity. Because of this, every `terraform plan` shows one in-place change to `app_settings`; it is expected and harmless.
 
+### Sign-in and authorization
+
+```
+Browser ──1. sign in (PKCE)──────────▶ Microsoft Entra ID ──▶ access token for api://<client id>/access_as_user
+Browser ──2. request + Bearer token──▶ Azure Functions API
+API ──3. checks the token, then reads AWS keys from Key Vault (managed identity)
+API ──4. reads and writes only USER#{token sub}──▶ DynamoDB / S3
+```
+
+The API checks each token in code ([`auth.js`](app/api/src/lib/auth.js)):
+
+- signature against Microsoft's published keys (RS256);
+- issuer matches the token's tenant, audience is this app, version 2.0;
+- `azp` is this app, so a token issued to another app is refused;
+- scope includes `access_as_user`, so an ID token is refused.
+
+A user's id is the token's `sub` claim. Every query uses `pk = USER#{sub}`, so a user can reach only their own tasks, notes and files.
+
+### API ([`app/api`](app/api))
+
+Node.js 24, Azure Functions v4 programming model. All routes are under `/api` and, except `health`, need a valid token.
+
+| Method | Route | Does |
+|---|---|---|
+| GET | `/health` | Liveness check, no token |
+| GET | `/me` | The signed-in user's id and name |
+| GET, POST | `/tasks` | List tasks with their files; create a task (title, due date, priority) |
+| PATCH, DELETE | `/tasks/{id}` | Edit or complete a task; delete it and its files |
+| GET, POST | `/tasks/{id}/files` | List files; get a presigned upload URL |
+| GET, DELETE | `/tasks/{id}/files/{fileId}` | Get a presigned download URL; delete the file |
+| GET, POST | `/notes` | List notes; create a note |
+| PATCH, DELETE | `/notes/{id}` | Edit or delete a note |
+
+Files do not pass through the API. Upload and download URLs are valid for 5 minutes. An upload URL is locked to one file's size and content type. The limit is 10 MB per file and 20 files per task. Only PNG, JPEG, GIF and WebP open in the browser; other types always download.
+
+### Front end ([`app/web`](app/web))
+
+Vite and plain JavaScript, no UI framework. Sign-in with MSAL ([`@azure/msal-browser`](https://www.npmjs.com/package/@azure/msal-browser)), month view with FullCalendar (loaded only when the Calendar tab opens). Three views: Tasks, Calendar, Notes.
+
+### Analytics
+
+Google Analytics 4. The site sends a custom `task_completed` event when a task is marked done, with `priority`, `had_due_date` and `overdue` parameters. The measurement ID is not a secret; it is set at build time (`VITE_GA_MEASUREMENT_ID`). Leave it empty to turn analytics off.
+
 ## Repository layout
 
 ```
@@ -78,7 +121,27 @@ infra/aws        Terraform for AWS resources
 
 ## Setup
 
-_Coming soon._
+Needs: Terraform, Azure CLI, AWS CLI, Node.js 24, PowerShell. Run from the repository root.
+
+1. Create the budgets and the Terraform state stores (see Manual steps below).
+2. Deploy AWS, then Azure:
+   ```powershell
+   terraform -chdir=infra/aws init; terraform -chdir=infra/aws apply
+   terraform -chdir=infra/azure init; terraform -chdir=infra/azure apply
+   ```
+3. Deploy the API code to the Function App:
+   ```powershell
+   ./app/api/scripts/deploy.ps1
+   ```
+4. Run the site locally. `write-env.ps1` fills `app/web/.env.local` (gitignored) from the Terraform outputs.
+   ```powershell
+   ./app/web/scripts/write-env.ps1 -GaMeasurementId G-XXXXXXXXXX
+   npm --prefix app/web ci
+   npm --prefix app/web run dev
+   ```
+   Open http://localhost:5173 and sign in with a Microsoft account.
+
+Deployment of the site to Static Web Apps by GitHub Actions: _coming soon._
 
 ## Manual steps (not in Terraform) and why
 

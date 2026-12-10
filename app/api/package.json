@@ -1,0 +1,22 @@
+{
+  "name": "planora-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Planora HTTP API on Azure Functions (Node.js v4 programming model)",
+  "type": "module",
+  "main": "src/functions/*.js",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "check": "node scripts/check.mjs"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "3.1188.0",
+    "@aws-sdk/client-s3": "3.1188.0",
+    "@aws-sdk/lib-dynamodb": "3.1188.0",
+    "@aws-sdk/s3-request-presigner": "3.1188.0",
+    "@azure/functions": "4.17.1",
+    "jose": "6.3.1"
+  }
+}
