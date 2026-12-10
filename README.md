@@ -6,17 +6,54 @@ CSE 415 Fundamentals of Cloud Computing, Term Project.
 
 ## Architecture
 
-_Diagram and component table: coming soon._
+```mermaid
+flowchart LR
+  user([Browser])
+  gh([GitHub Actions])
 
-| Component | Cloud | Service |
-|---|---|---|
-| Front end | Azure | Static Web Apps |
-| Backend API | Azure | Functions (HTTP) |
-| Secrets | Azure | Key Vault |
-| Identity | Azure | Microsoft Entra ID |
-| File storage (private) | AWS | S3 |
-| Event-triggered function | AWS | Lambda (S3 ObjectCreated) |
-| Database | AWS | DynamoDB |
+  subgraph azure[Azure]
+    swa[Static Web Apps<br/>front end]
+    entra[Entra ID<br/>sign-in]
+    func[Functions<br/>HTTP API]
+    kv[Key Vault<br/>AWS key]
+  end
+
+  subgraph aws[AWS]
+    s3[(S3<br/>private files)]
+    lambda[Lambda<br/>file processor]
+    ddb[(DynamoDB<br/>tasks, notes, files)]
+  end
+
+  ga([Google Analytics 4])
+
+  user -- loads site --> swa
+  user -- signs in, gets token --> entra
+  user -- API call + token --> func
+  func -- managed identity --> kv
+  func -- read / write items --> ddb
+  func -- presigned URLs --> user
+  user -- upload / download with presigned URL --> s3
+  s3 -- ObjectCreated --> lambda
+  lambda -- file record --> ddb
+  user -- task_completed --> ga
+  gh -. OIDC deploy code .-> func
+  gh -. OIDC deploy site .-> swa
+  gh -. OIDC terraform plan .-> aws
+```
+
+| Component | Cloud | Service | Why here |
+|---|---|---|---|
+| Front end | Azure | Static Web Apps (Free) | Free hosting on a global edge network; deploys from GitHub Actions. |
+| Identity | Azure | Microsoft Entra ID | Required by the project; one registration covers work, school and personal accounts. |
+| Backend API | Azure | Functions, Flex Consumption | Same cloud as the sign-in, so token checks stay simple; scales to zero. |
+| Secrets | Azure | Key Vault | The API reads the AWS key with its managed identity; no secret in code or settings. |
+| File storage (private) | AWS | S3 | Mature presigned URLs and object events; files never pass through the API. |
+| Event-triggered function | AWS | Lambda (S3 `ObjectCreated`) | Native S3 trigger, no polling or extra glue. |
+| Database | AWS | DynamoDB (on demand) | Key-value access per user fits the data; Lambda writes to it in the same cloud. |
+| Analytics | Google | GA4 | Required by the project; custom event `task_completed`. |
+| CI/CD | GitHub | Actions + OIDC | Keyless access to both clouds; see [CI/CD](#cicd-github-actions). |
+
+The two clouds talk in two places: the Azure API calls S3 and DynamoDB (with an IAM user's key from Key Vault), and the Azure Terraform stack reads the AWS stack's outputs from its remote state.
 
 ### File upload flow
 
@@ -141,16 +178,81 @@ Needs: Terraform, Azure CLI, AWS CLI, Node.js 24, PowerShell. Run from the repos
    ```
    Open http://localhost:5173 and sign in with a Microsoft account.
 
-Deployment of the site to Static Web Apps by GitHub Actions: _coming soon._
+5. Set the GitHub repository variables for CI/CD (see below).
+
+## CI/CD (GitHub Actions)
+
+| Workflow | Runs on | Steps |
+|---|---|---|
+| [`ci.yml`](.github/workflows/ci.yml) | Pull request to `main` | API check, site build, `terraform fmt -check`, `validate` and `plan` for both stacks. The plan summary is in the run's job summary. |
+| [`deploy.yml`](.github/workflows/deploy.yml) | Push to `main`, or manual | API: zip deploy to the Function App, then a health check. Site: build with the `VITE_*` variables, upload to Static Web Apps. |
+
+**Keyless sign-in (OIDC).** GitHub issues a signed, short-lived token for each run. Azure and AWS trust that token only for this repository's `main` branch and its pull requests, and exchange it for temporary credentials. No password, key or deployment token is stored in GitHub.
+
+```
+GitHub run ──signed OIDC token──▶ Entra ID (federated credential)  ──▶ Azure access, about 1 hour
+           ──signed OIDC token──▶ AWS STS (IAM OIDC provider)       ──▶ AWS access, 1 hour
+```
+
+The trust rules use GitHub's immutable subject (`repo:owner@ID/repo@ID:...`): a repository deleted and re-created with the same name gets a new ID and cannot use them.
+
+**Least privilege.** The pipeline deploys code and runs `terraform plan`; it cannot change infrastructure. `terraform apply` is run by the admin, from a workstation.
+
+| Cloud | Identity | Rights |
+|---|---|---|
+| Azure | `planora-github` ([`github_oidc.tf`](infra/azure/github_oidc.tf)) | Reader on the resource group; Website Contributor on the Function App (deploy); Contributor on the Static Web App (reads its deployment token at run time); Key Vault Secrets User; read-only on the state container; Microsoft Graph `Application.Read.All` |
+| AWS | `planora-github` role ([`github_oidc.tf`](infra/aws/github_oidc.tf)) | Read the state file and the settings of Planora's resources. No access to user files or table items. |
+
+Notes:
+- `plan` runs with `-lock=false`, because the pipeline may only read the state.
+- The Lambda code is deployed by `terraform apply`, not by the pipeline.
+- The site sends security headers from [`staticwebapp.config.json`](app/web/public/staticwebapp.config.json): Content-Security-Policy, HSTS, `nosniff`, frame denial, referrer and permissions policies. The CSP names the API and S3 hosts; update it if those names change. `font-src` allows `data:` because FullCalendar embeds its icon font.
+
+**Repository variables** (Settings → Secrets and variables → Actions → Variables; none are secrets). Values come from the Terraform outputs:
+
+| Variable | Terraform output |
+|---|---|
+| `AZURE_CLIENT_ID` | `github_client_id` (azure) |
+| `AZURE_TENANT_ID` | `entra_tenant_id` (azure) |
+| `AZURE_SUBSCRIPTION_ID` | `subscription_id` (azure) |
+| `ADMIN_OBJECT_ID` | `admin_object_id` (azure): keeps the admin as owner in the pipeline's plan |
+| `AWS_ROLE_ARN` | `github_role_arn` (aws) |
+| `RESOURCE_GROUP`, `FUNCTION_APP_NAME`, `SWA_NAME` | `resource_group_name`, `function_app_name`, `swa_name` (azure) |
+| `VITE_API_URL` | `function_url` (azure) + `/api` |
+| `VITE_ENTRA_CLIENT_ID` | `entra_client_id` (azure) |
+| `VITE_GA_MEASUREMENT_ID` | GA4 measurement ID |
+
+Branch protection ("CI must pass before merge") is not available for private repositories on the free plan; it will be added when the repository is public.
 
 ## Manual steps (not in Terraform) and why
 
 1. **Budget alerts** on both accounts (5 USD/month). Created before any Terraform run, so cost protection exists from the start.
 2. **Terraform state stores** (Azure Storage container, AWS S3 bucket), created by [`infra/bootstrap/bootstrap.ps1`](infra/bootstrap/bootstrap.ps1). Terraform cannot create the backend it stores its own state in.
+3. **GitHub repository variables**, set with `gh variable set`. They configure the workflows and are not cloud resources.
 
 ## Cost
 
-_Estimate and actual cost screenshot: coming soon._
+Estimate for this project's use (one user, a demo, a few hundred requests). Most services stay inside their free grants.
+
+| Service | Pricing model | Expected cost / month |
+|---|---|---|
+| Static Web Apps | Free tier | 0 USD |
+| Functions, Flex Consumption | Pay per use, with a monthly free grant | 0 USD (well inside the free grant) |
+| Storage (Function App package, Terraform state) | Per GB stored and per operation | < 0.10 USD |
+| Key Vault | Per 10,000 operations | < 0.01 USD |
+| Application Insights / Log Analytics | Per GB ingested; first 5 GB per month free | 0 USD |
+| Entra ID | Free for app registrations and sign-ins | 0 USD |
+| S3 | Per GB stored and per request | < 0.01 USD (a few MB) |
+| DynamoDB, on demand | Per request and per GB stored | < 0.01 USD |
+| Lambda | Per request and GB-second; 1 million requests per month free | 0 USD |
+| CloudWatch Logs | Per GB ingested; 7-day retention | < 0.01 USD |
+| GitHub Actions | Free minutes for private repositories; free for public ones | 0 USD |
+| Google Analytics 4 | Free | 0 USD |
+| **Total** | | **under 1 USD**, far below the 30 USD limit |
+
+Cost controls: a 5 USD monthly budget alert on each account, Flex Consumption capped at 40 instances, 7-day Lambda log retention, 30-day Log Analytics retention, and `terraform destroy` after grading.
+
+_Actual cost screenshot: added before submission._
 
 ## Contribution
 

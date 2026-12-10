@@ -4,7 +4,7 @@
     "exclude": ["/assets/*", "/*.{svg,png,ico,json,txt,webmanifest}"]
   },
   "globalHeaders": {
-    "Content-Security-Policy": "default-src 'self'; script-src 'self' https://*.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://planora-files-589362963402.s3.eu-north-1.amazonaws.com https://*.google-analytics.com https://*.googletagmanager.com; connect-src 'self' https://planora-api-5b8hk.azurewebsites.net https://login.microsoftonline.com https://planora-files-589362963402.s3.eu-north-1.amazonaws.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; frame-src https://login.microsoftonline.com https://login.live.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'",
+    "Content-Security-Policy": "default-src 'self'; script-src 'self' https://*.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: https://planora-files-589362963402.s3.eu-north-1.amazonaws.com https://*.google-analytics.com https://*.googletagmanager.com; connect-src 'self' https://planora-api-5b8hk.azurewebsites.net https://login.microsoftonline.com https://planora-files-589362963402.s3.eu-north-1.amazonaws.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; frame-src https://login.microsoftonline.com https://login.live.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'",
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "strict-origin-when-cross-origin",
