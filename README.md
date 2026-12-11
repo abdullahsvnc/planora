@@ -4,6 +4,10 @@ A simple personal planner (tasks, calendar, notes) built as a multi-cloud applic
 
 CSE 415 Fundamentals of Cloud Computing, Term Project.
 
+**Demo video:** https://youtu.be/P3s-0gA1mw8 (YouTube, unlisted).
+
+**Live site:** https://calm-mushroom-02271190f.8.azurestaticapps.net (sign in with a Microsoft account).
+
 ## Architecture
 
 ```mermaid
@@ -252,8 +256,27 @@ Estimate for this project's use (one user, a demo, a few hundred requests). Most
 
 Cost controls: a 5 USD monthly budget alert on each account, Flex Consumption capped at 40 instances, 7-day Lambda log retention, 30-day Log Analytics retention, and `terraform destroy` after grading.
 
-_Actual cost screenshot: added before submission._
+### Actual cost (month to date, 11 December 2026)
+
+AWS Cost Explorer, grouped by service: every service is 0.00 USD.
+
+![AWS cost overview](docs/cost/aws-cost-overview.png)
+
+![AWS cost by service](docs/cost/aws-cost-by-service.png)
+
+Azure Cost Management, grouped by service: the total is under 0.01 USD (Storage and Key Vault).
+
+![Azure cost analysis](docs/cost/azure-cost.png)
+
+## What I would improve
+
+- Automated tests for the API (token checks, ownership rules) running in CI.
+- Branch protection on `main`: merge only after CI passes.
+- Separate `dev` and `prod` environments, each with its own Terraform state.
+- More work in the Lambda function: thumbnails for images and a malware scan before a file is shown.
+- Alerts from Application Insights when the API returns errors.
+- A cookie consent banner before Google Analytics loads.
 
 ## Contribution
 
-Solo project.
+Solo project. One member (GitHub: [abdullahsvnc](https://github.com/abdullahsvnc)) did all parts: the architecture, the Terraform code for both clouds, the API and the front end, the CI/CD workflows, the README and the demo video.
